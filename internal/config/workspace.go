@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -117,15 +118,37 @@ func EnsureDevcontainerJSON(ws Workspace) error {
 	return os.WriteFile(dcJSON, []byte(content), 0o644)
 }
 
+// ReadDevcontainerJSON reads devcontainer.json with host-side variables
+// (${localEnv:...}, ${localWorkspaceFolder}, ...) already substituted.
 func ReadDevcontainerJSON(ws Workspace) (map[string]json.RawMessage, error) {
 	dcJSON := filepath.Join(ws.Dir, ".devcontainer", "devcontainer.json")
 	data, err := os.ReadFile(dcJSON)
 	if err != nil {
 		return nil, err
 	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var doc map[string]any
+	if err := dec.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("parse devcontainer.json: %w", err)
+	}
+
+	sub := substitution{lookupEnv: os.LookupEnv, localWorkspaceFolder: ws.Dir}
+	sub.containerWorkspaceFolder = "/workspaces/" + ws.Name
+	if wf, ok := doc["workspaceFolder"].(string); ok && wf != "" {
+		if sub.containerWorkspaceFolder, err = sub.str(wf); err != nil {
+			return nil, err
+		}
+	}
+
+	raw := make(map[string]json.RawMessage, len(doc))
+	for k, v := range doc {
+		if v, err = sub.value(v); err != nil {
+			return nil, err
+		}
+		if raw[k], err = json.Marshal(v); err != nil {
+			return nil, err
+		}
 	}
 	return raw, nil
 }
