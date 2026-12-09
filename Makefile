@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 GO_IMAGE     := golang:1.25
-LINT_IMAGE   := golangci/golangci-lint:v2.10.1
+LINT_IMAGE   := golangci/golangci-lint:v2.15.0
 DOCKER_RUN   := docker run --rm \
 	-v $(CURDIR):/src \
 	-v devc-gomod:/go/pkg/mod \
