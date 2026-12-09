@@ -67,7 +67,7 @@ func ParseConfig(ws config.Workspace, raw map[string]json.RawMessage) (*Config, 
 // WriteOverride generates a temporary override YAML for the compose service.
 // It injects overrideCommand (sleep infinity), mounts, and ports.
 // Returns the path to the generated file; caller must clean up.
-func WriteOverride(ws config.Workspace, cc *Config, workspaceFolder string, mounts []config.HostMount, ports []string, env map[string]string) (string, error) {
+func WriteOverride(ws config.Workspace, cc *Config, workspaceFolder string, mounts []config.HostMount, ports []string, env map[string]string, gpu bool) (string, error) {
 	var b strings.Builder
 	b.WriteString("services:\n")
 	b.WriteString("  " + cc.Service + ":\n")
@@ -121,6 +121,10 @@ func WriteOverride(ws config.Workspace, cc *Config, workspaceFolder string, moun
 		for _, p := range ports {
 			fmt.Fprintf(&b, "      - %q\n", p)
 		}
+	}
+
+	if gpu {
+		b.WriteString("    deploy:\n      resources:\n        reservations:\n          devices:\n            - capabilities: [gpu]\n")
 	}
 
 	overridePath := filepath.Join(ws.Dir, ".devcontainer", ".devc-compose-override.yml")
@@ -459,7 +463,7 @@ func StartComposeServices(ctx context.Context, ws config.Workspace, cfg *config.
 	// 3. Generate override YAML
 	sockDir := daemon.SockDir(ws.ID)
 	mounts := config.BuildHostMounts(ucfg, ws.ID, sockDir)
-	overridePath, err := WriteOverride(ws, cc, cfg.RemoteWorkspaceFolder, mounts, resolvedPorts, cfg.ContainerEnv)
+	overridePath, err := WriteOverride(ws, cc, cfg.RemoteWorkspaceFolder, mounts, resolvedPorts, cfg.ContainerEnv, docker.ResolveGPU(ctx, cfg.GPU))
 	if err != nil {
 		return "", nil, err
 	}

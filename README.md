@@ -124,6 +124,18 @@ devc supports all three devcontainer modes:
 }
 ```
 
+### GPU
+
+`hostRequirements.gpu` attaches all NVIDIA GPUs when the Docker daemon has the `nvidia` runtime registered, as the devcontainers CLI does:
+
+```jsonc
+{
+  "hostRequirements": { "gpu": "optional" }
+}
+```
+
+`"optional"` starts without a GPU when the runtime is missing. `true`, `"required"`, or an object such as `{"cores": 1000}` print a warning and also start without a GPU.
+
 ### Lifecycle hooks
 
 The following devcontainer.json lifecycle hooks are supported (string, array, and object forms):

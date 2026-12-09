@@ -197,3 +197,14 @@ func TestParseLifecycleHook_MapArrayValue(t *testing.T) {
 		}
 	}
 }
+
+func TestGPUDeviceRequests(t *testing.T) {
+	if got := GPUDeviceRequests(false); got != nil {
+		t.Fatalf("GPUDeviceRequests(false) = %v, want nil", got)
+	}
+	got := GPUDeviceRequests(true)
+	if len(got) != 1 || got[0].Driver != "nvidia" || got[0].Count != -1 ||
+		len(got[0].Capabilities) != 1 || len(got[0].Capabilities[0]) != 1 || got[0].Capabilities[0][0] != "gpu" {
+		t.Fatalf("GPUDeviceRequests(true) = %+v", got)
+	}
+}
