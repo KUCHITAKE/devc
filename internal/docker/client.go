@@ -224,17 +224,15 @@ func ExecInteractive(ctx context.Context, containerID, user, workdir string, cmd
 
 	// Proxy I/O: stdin → conn, conn → stdout
 	// For TTY mode, the stream is not multiplexed, so we use io.Copy directly.
-	outputDone := make(chan error, 1)
+	outputDone := make(chan struct{})
 	go func() {
-		_, err := io.Copy(os.Stdout, attach.Reader)
-		outputDone <- err
+		_, _ = io.Copy(os.Stdout, attach.Reader)
+		close(outputDone)
 	}()
 
-	inputDone := make(chan error, 1)
 	go func() {
-		_, err := io.Copy(attach.Conn, os.Stdin)
+		_, _ = io.Copy(attach.Conn, os.Stdin)
 		_ = attach.CloseWrite()
-		inputDone <- err
 	}()
 
 	// Wait for output to finish (indicates the exec process exited)

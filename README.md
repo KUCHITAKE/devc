@@ -124,6 +124,10 @@ devc supports all three devcontainer modes:
 }
 ```
 
+### Variables
+
+String values may use `${localEnv:NAME}` (or `${localEnv:NAME:default}`), `${localWorkspaceFolder}`, `${localWorkspaceFolderBasename}`, `${containerWorkspaceFolder}` and `${containerWorkspaceFolderBasename}`. devc resolves them on the host before anything else reads the config, as the devcontainers CLI does. A missing environment variable becomes the default, or an empty string.
+
 ### GPU
 
 `hostRequirements.gpu` attaches all NVIDIA GPUs when the Docker daemon has the `nvidia` runtime registered, as the devcontainers CLI does:
