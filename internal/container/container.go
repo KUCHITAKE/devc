@@ -150,6 +150,9 @@ func CreateAndStartContainer(ctx context.Context, ws config.Workspace, cfg *conf
 	hostCfg := &dockercontainer.HostConfig{
 		Mounts:       containerMounts,
 		PortBindings: portMap,
+		Resources: dockercontainer.Resources{
+			DeviceRequests: GPUDeviceRequests(docker.ResolveGPU(ctx, cfg.GPU)),
+		},
 	}
 
 	name := "devc-" + ws.ID
@@ -183,4 +186,13 @@ func RunLifecycleHooks(ctx context.Context, containerID, user string, hooks ...[
 		}
 	}
 	return nil
+}
+
+// GPUDeviceRequests requests all GPUs, matching compose's
+// `deploy.resources.reservations.devices: [{capabilities: [gpu]}]`.
+func GPUDeviceRequests(gpu bool) []dockercontainer.DeviceRequest {
+	if !gpu {
+		return nil
+	}
+	return []dockercontainer.DeviceRequest{{Driver: "nvidia", Count: -1, Capabilities: [][]string{{"gpu"}}}}
 }

@@ -29,6 +29,7 @@ type DevcontainerConfig struct {
 	OnCreateCommand       json.RawMessage
 	PostCreateCommand     json.RawMessage
 	PostStartCommand      json.RawMessage
+	GPU                   GPURequirement
 	Raw                   map[string]json.RawMessage
 }
 
@@ -86,6 +87,8 @@ func ParseDevcontainerConfig(ws Workspace) (*DevcontainerConfig, error) {
 	if v, ok := raw["postStartCommand"]; ok {
 		cfg.PostStartCommand = v
 	}
+
+	cfg.GPU = ParseGPURequirement(raw)
 
 	return cfg, nil
 }
@@ -251,4 +254,54 @@ func ResolveAllPorts(ports []string) []string {
 		resolved[i] = ResolvePort(p)
 	}
 	return resolved
+}
+
+// GPURequirement is hostRequirements.gpu from devcontainer.json.
+type GPURequirement int
+
+const (
+	GPUNone GPURequirement = iota
+	GPUOptional
+	GPURequired
+)
+
+// ParseGPURequirement accepts true/false, "optional", "required", or an
+// object ({"cores": n, "memory": "..."}), which requests a GPU.
+func ParseGPURequirement(raw map[string]json.RawMessage) GPURequirement {
+	var hr struct {
+		GPU json.RawMessage `json:"gpu"`
+	}
+	if err := json.Unmarshal(raw["hostRequirements"], &hr); err != nil || len(hr.GPU) == 0 {
+		return GPUNone
+	}
+	var v any
+	if err := json.Unmarshal(hr.GPU, &v); err != nil {
+		return GPUNone
+	}
+	switch v := v.(type) {
+	case bool:
+		if v {
+			return GPURequired
+		}
+	case string:
+		switch v {
+		case "optional":
+			return GPUOptional
+		case "required":
+			return GPURequired
+		}
+	case map[string]any:
+		return GPURequired
+	}
+	return GPUNone
+}
+
+// AttachGPU reports whether to attach GPUs given whether the Docker daemon
+// has the nvidia runtime, and whether to warn that a required GPU is missing.
+// It mirrors devcontainers/cli: a missing runtime never fails the start.
+func (r GPURequirement) AttachGPU(hasNvidiaRuntime bool) (attach, warn bool) {
+	if r == GPUNone {
+		return false, false
+	}
+	return hasNvidiaRuntime, !hasNvidiaRuntime && r == GPURequired
 }

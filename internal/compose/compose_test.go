@@ -92,7 +92,7 @@ func TestWriteComposeOverride_Basic(t *testing.T) {
 	}
 	ports := []string{"3000:3000", "5432:5432"}
 
-	path, err := WriteOverride(ws, cc, "/workspaces/myproject", mounts, ports, nil)
+	path, err := WriteOverride(ws, cc, "/workspaces/myproject", mounts, ports, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestWriteComposeOverride_NoOverrideCommand(t *testing.T) {
 		OverrideCommand: false,
 	}
 
-	path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, nil)
+	path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestWriteComposeOverride_NoPorts(t *testing.T) {
 		OverrideCommand: true,
 	}
 
-	path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, nil)
+	path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestWriteComposeOverride_ContainerEnv(t *testing.T) {
 		"DB_PORT": "5432",
 	}
 
-	path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, env)
+	path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, env, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,5 +305,29 @@ func TestParsePublishedPorts_NoServices(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("expected no ports, got %v", got)
+	}
+}
+
+func TestWriteComposeOverride_GPU(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".devcontainer"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ws := config.Workspace{Dir: dir, Name: "myproject", ID: "myproject"}
+	cc := &Config{Service: "app"}
+	block := "    deploy:\n      resources:\n        reservations:\n          devices:\n            - capabilities: [gpu]\n"
+
+	for _, gpu := range []bool{false, true} {
+		path, err := WriteOverride(ws, cc, "/workspaces/myproject", nil, nil, nil, gpu)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), block) != gpu {
+			t.Errorf("gpu=%v: override =\n%s", gpu, data)
+		}
 	}
 }
